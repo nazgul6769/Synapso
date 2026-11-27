@@ -1,0 +1,155 @@
+{% extends "base.html" %}
+{% block title %}Fatturazione - AgendaOsteo{% endblock %}
+{% block content %}
+<div class="mb-6">
+  <h1 class="text-2xl font-bold text-slate-900">Fatturazione Sanitaria / Osteopatica & STS</h1>
+  <p class="text-sm text-slate-500">
+    Calcolo automatico marca da bollo virtuale (€ 2,00 per importi &gt; € 77,47) ed export XML Sistema Tessera Sanitaria.
+    {% if user.role == 'Segreteria' %}
+      <strong>Modalità cassa cieca:</strong> l'importo confluisce automaticamente nelle Entrate Admin senza mostrare totali o saldo in Segreteria.
+    {% endif %}
+  </p>
+</div>
+
+<div class="bg-white rounded-xl border border-slate-200 p-6 mb-6 shadow-sm">
+  <h2 class="text-base font-bold text-slate-800 mb-4">Emetti Nuova Fattura</h2>
+  <form id="invoice-form" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <div>
+      <label class="block text-xs font-medium mb-1">Paziente</label>
+      <select name="patient_cf" required class="w-full border rounded-lg px-3 py-2 text-sm">
+        {% for p in patients %}
+        <option value="{{ p.codice_fiscale }}">{{ p.cognome }} {{ p.nome }} ({{ p.codice_fiscale }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="block text-xs font-medium mb-1">Osteopata Esecutore</label>
+      <select name="osteopath_id" required class="w-full border rounded-lg px-3 py-2 text-sm">
+        {% for o in osteopaths %}
+        <option value="{{ o.id }}">{{ o.cognome }} {{ o.nome }} ({{ o.codice_fiscale_id }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="block text-xs font-medium mb-1">Prestazione</label>
+      <select id="inv-service" name="service_id" onchange="syncServiceTariff()" required class="w-full border rounded-lg px-3 py-2 text-sm">
+        {% for s in services %}
+        <option value="{{ s.id }}" data-tariffa="{{ s.tariffa }}">{{ s.nome }} (€ {{ "%.2f"|format(s.tariffa) }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="block text-xs font-medium mb-1">Imponibile / Compenso (€)</label>
+      <input id="inv-imponibile" type="number" step="0.01" name="imponibile" oninput="calcStampPreview()" value="95.00" required class="w-full border rounded-lg px-3 py-2 text-sm" />
+    </div>
+    <div>
+      <label class="block text-xs font-medium mb-1">Metodo Pagamento</label>
+      <select name="pagamento_metodo" class="w-full border rounded-lg px-3 py-2 text-sm">
+        <option value="POS / Carta">POS / Carta (Tracciato)</option>
+        <option value="Bonifico">Bonifico Bancario</option>
+        <option value="Contanti">Contanti</option>
+      </select>
+    </div>
+    <div class="flex items-end">
+      <button type="submit" class="w-full py-2 px-4 rounded-lg bg-teal-600 text-white text-sm font-medium hover:bg-teal-700">
+        Emetti Fattura
+      </button>
+    </div>
+  </form>
+
+  {% if user.role != 'Segreteria' %}
+  <div id="stamp-preview" class="mt-4 p-3 rounded-lg bg-slate-50 border text-xs text-slate-700"></div>
+  {% endif %}
+</div>
+
+<div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm overflow-x-auto">
+  <h2 class="text-base font-bold text-slate-800 mb-3">Registro Fatture Emesse</h2>
+  <table class="w-full text-sm text-left">
+    <thead class="bg-slate-50 text-xs uppercase text-slate-600">
+      <tr>
+        <th class="py-2.5 px-3">Numero</th>
+        <th class="py-2.5 px-3">Data</th>
+        <th class="py-2.5 px-3">CF Paziente</th>
+        {% if user.role != 'Segreteria' %}
+        <th class="py-2.5 px-3">Imponibile</th>
+        <th class="py-2.5 px-3">Bollo</th>
+        <th class="py-2.5 px-3">Totale</th>
+        {% endif %}
+        <th class="py-2.5 px-3">Stato STS</th>
+        <th class="py-2.5 px-3">XML STS</th>
+      </tr>
+    </thead>
+    <tbody id="invoices-tbody" class="divide-y divide-slate-100"></tbody>
+  </table>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const isSegreteria = {{ 'true' if user.role == 'Segreteria' else 'false' }};
+
+  function syncServiceTariff() {
+    const sel = document.getElementById("inv-service");
+    const opt = sel.options[sel.selectedIndex];
+    if (opt && opt.dataset.tariffa) {
+      document.getElementById("inv-imponibile").value = parseFloat(opt.dataset.tariffa).toFixed(2);
+      calcStampPreview();
+    }
+  }
+
+  function calcStampPreview() {
+    const el = document.getElementById("stamp-preview");
+    if (!el) return;
+    const imp = parseFloat(document.getElementById("inv-imponibile").value || "0");
+    const bollo = imp > 77.47 ? 2.0 : 0.0;
+    const tot = imp + bollo;
+    el.innerHTML = `Imponibile: <strong>€ ${imp.toFixed(2)}</strong> | Marca da bollo virtuale (&gt; € 77,47): <strong>€ ${bollo.toFixed(2)}</strong> | Totale documento: <strong>€ ${tot.toFixed(2)}</strong>`;
+  }
+
+  async function loadInvoices() {
+    const res = await fetch("/api/invoices");
+    const rows = await res.json();
+    const tbody = document.getElementById("invoices-tbody");
+    tbody.innerHTML = "";
+    for (const r of rows) {
+      const amountsCols = isSegreteria
+        ? ""
+        : `<td class="py-2.5 px-3">€ ${Number(r.imponibile).toFixed(2)}</td>
+           <td class="py-2.5 px-3">€ ${Number(r.bollo_virtuale).toFixed(2)}</td>
+           <td class="py-2.5 px-3 font-bold">€ ${Number(r.totale).toFixed(2)}</td>`;
+      tbody.innerHTML += `
+        <tr>
+          <td class="py-2.5 px-3 font-mono font-semibold">${r.numero_fattura}</td>
+          <td class="py-2.5 px-3">${r.data_emissione}</td>
+          <td class="py-2.5 px-3 font-mono text-xs">${r.patient_cf}</td>
+          ${amountsCols}
+          <td class="py-2.5 px-3 text-xs">${r.sts_status}</td>
+          <td class="py-2.5 px-3">
+            <a href="/api/invoices/${r.id}/xml-sts" class="text-xs px-2.5 py-1 rounded bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100">Scarica XML</a>
+          </td>
+        </tr>`;
+    }
+  }
+
+  document.getElementById("invoice-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const body = Object.fromEntries(new FormData(e.target).entries());
+    body.osteopath_id = parseInt(body.osteopath_id, 10);
+    body.service_id = parseInt(body.service_id, 10);
+    body.imponibile = parseFloat(body.imponibile);
+
+    const res = await fetch("/api/invoices", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    if (!res.ok) return showToast(data.detail || "Errore emissione fattura", true);
+    showToast(data.message || `Fattura ${data.numero_fattura} emessa`);
+    loadInvoices();
+  });
+
+  syncServiceTariff();
+  loadInvoices();
+</script>
+{% endblock %}

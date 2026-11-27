@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login - AgendaOsteo</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-900 min-h-screen flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-7">
+    <div class="mb-6">
+      <div class="text-2xl font-bold text-teal-700">AgendaOsteo</div>
+      <p class="text-sm text-slate-500 mt-1">Accesso gestionale studio osteopatico multi-ruolo</p>
+    </div>
+
+    <form id="login-form" class="space-y-4">
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Tipologia di Login</label>
+        <select id="role-select" name="role" onchange="toggleCfField()" class="w-full border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-slate-50">
+          <option value="Admin">Admin (Titolare / Direttore Sanitario)</option>
+          <option value="Osteopata">Personale / Osteopata (3 credenziali obbligatorie)</option>
+          <option value="Segreteria">Segreteria (Accettazione e Front-Office)</option>
+          <option value="Programmatore">Programmatore (System Administrator)</option>
+        </select>
+      </div>
+
+      <div id="cf-field-wrap" class="hidden">
+        <label class="block text-xs font-semibold uppercase tracking-wider text-teal-800 mb-1">Codice Fiscale / ID (Obbligatorio per Osteopata)</label>
+        <input id="cf-input" type="text" name="cf_id" placeholder="Es. VRDGPP88D12F205K" class="w-full border border-teal-400 rounded-lg px-3 py-2 text-sm uppercase" />
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Email</label>
+        <input id="email-input" type="email" name="email" required placeholder="nome@agendaosteo.it" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1">Password</label>
+        <input id="password-input" type="password" name="password" required placeholder="••••••••" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+      </div>
+
+      <div id="login-error" class="hidden text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg p-2.5"></div>
+
+      <button type="submit" class="w-full py-2.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm transition">
+        Accedi
+      </button>
+    </form>
+
+    <div class="mt-6 pt-4 border-t border-slate-200 text-xs text-slate-500 space-y-1">
+      <div class="font-semibold text-slate-700 mb-1">Credenziali demo precaricate (clicca per compilare):</div>
+      <div class="flex flex-wrap gap-1.5">
+        <button type="button" onclick="fillDemo('Admin', '', 'admin@agendaosteo.it', 'Admin123!')" class="px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded">Admin</button>
+        <button type="button" onclick="fillDemo('Osteopata', 'VRDGPP88D12F205K', 'giuseppe.verdi@agendaosteo.it', 'Osteo123!')" class="px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded">Osteopata (3 campi)</button>
+        <button type="button" onclick="fillDemo('Segreteria', '', 'segreteria@agendaosteo.it', 'Segret123!')" class="px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded">Segreteria</button>
+        <button type="button" onclick="fillDemo('Programmatore', '', 'dev@agendaosteo.it', 'Dev123!')" class="px-2 py-1 bg-slate-100 hover:bg-slate-200 rounded">Programmatore</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function toggleCfField() {
+      const role = document.getElementById("role-select").value;
+      const wrap = document.getElementById("cf-field-wrap");
+      const inp = document.getElementById("cf-input");
+      if (role === "Osteopata") {
+        wrap.classList.remove("hidden");
+        inp.required = true;
+      } else {
+        wrap.classList.add("hidden");
+        inp.required = false;
+        inp.value = "";
+      }
+    }
+    function fillDemo(role, cf, email, pwd) {
+      document.getElementById("role-select").value = role;
+      toggleCfField();
+      document.getElementById("cf-input").value = cf;
+      document.getElementById("email-input").value = email;
+      document.getElementById("password-input").value = pwd;
+    }
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById("login-error");
+      errBox.classList.add("hidden");
+      const body = {
+        role: document.getElementById("role-select").value,
+        cf_id: document.getElementById("cf-input").value,
+        email: document.getElementById("email-input").value,
+        password: document.getElementById("password-input").value,
+      };
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errBox.textContent = data.detail || "Errore durante il login";
+        errBox.classList.remove("hidden");
+        return;
+      }
+      window.location.href = data.redirect || "/dashboard";
+    });
+  </script>
+</body>
+</html>

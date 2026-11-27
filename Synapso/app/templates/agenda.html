@@ -1,0 +1,300 @@
+{% extends "base.html" %}
+{% block title %}Agenda & Accettazione - AgendaOsteo{% endblock %}
+{% block content %}
+<div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-900">Agenda & Accettazione</h1>
+    <p class="text-sm text-slate-500">Gestione appuntamenti, sale/lettini, stati accoglienza, lista d'attesa e promemoria privacy-checked</p>
+  </div>
+  <button onclick="openApptModal()" class="px-4 py-2 rounded-lg bg-teal-600 text-white text-sm font-medium hover:bg-teal-700">
+    + Nuovo Appuntamento
+  </button>
+</div>
+
+<!-- Filtri -->
+<div class="bg-white p-4 rounded-xl border border-slate-200 mb-5 flex flex-wrap gap-3 items-end">
+  <div>
+    <label class="block text-xs font-medium text-slate-600 mb-1">Data</label>
+    <input type="date" id="filter-date" onchange="loadAppointments()" class="border rounded-lg px-3 py-1.5 text-sm" />
+  </div>
+  {% if user.role != 'Osteopata' %}
+  <div>
+    <label class="block text-xs font-medium text-slate-600 mb-1">Osteopata</label>
+    <select id="filter-ost" onchange="loadAppointments()" class="border rounded-lg px-3 py-1.5 text-sm">
+      <option value="">Tutti gli osteopati</option>
+      {% for o in osteopaths %}
+      <option value="{{ o.id }}">{{ o.cognome }} {{ o.nome }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  {% endif %}
+  <div>
+    <label class="block text-xs font-medium text-slate-600 mb-1">Sala / Lettino</label>
+    <select id="filter-room" onchange="loadAppointments()" class="border rounded-lg px-3 py-1.5 text-sm">
+      <option value="Tutte">Tutte le sale</option>
+      <option value="Sala 1 (Lettino A)">Sala 1 (Lettino A)</option>
+      <option value="Sala 2 (Lettino B)">Sala 2 (Lettino B)</option>
+      <option value="Sala Pediatrica">Sala Pediatrica</option>
+    </select>
+  </div>
+</div>
+
+<!-- Tabella Appuntamenti -->
+<div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 mb-6 overflow-x-auto">
+  <table class="w-full text-sm text-left">
+    <thead class="bg-slate-50 text-slate-600 text-xs uppercase">
+      <tr>
+        <th class="py-2.5 px-3">Data / Ora</th>
+        <th class="py-2.5 px-3">Paziente (CF)</th>
+        <th class="py-2.5 px-3">Osteopata</th>
+        <th class="py-2.5 px-3">Sala</th>
+        <th class="py-2.5 px-3">Prestazione</th>
+        <th class="py-2.5 px-3">Stato</th>
+        <th class="py-2.5 px-3">Promemoria</th>
+        <th class="py-2.5 px-3">Azioni</th>
+      </tr>
+    </thead>
+    <tbody id="appts-tbody" class="divide-y divide-slate-100"></tbody>
+  </table>
+</div>
+
+<!-- Lista d'attesa -->
+<div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+  <h2 class="text-base font-semibold text-slate-800 mb-3">Lista d'Attesa (Anticipo Disdette)</h2>
+  <form id="waitlist-form" class="grid grid-cols-1 md:grid-cols-4 gap-3 mb-4">
+    <select name="patient_cf" required class="border rounded-lg px-3 py-2 text-sm">
+      <option value="">Seleziona paziente...</option>
+      {% for p in patients %}
+      <option value="{{ p.codice_fiscale }}">{{ p.cognome }} {{ p.nome }} ({{ p.codice_fiscale }})</option>
+      {% endfor %}
+    </select>
+    <select name="preferred_osteopath_id" class="border rounded-lg px-3 py-2 text-sm">
+      <option value="">Qualsiasi osteopata</option>
+      {% for o in osteopaths %}
+      <option value="{{ o.id }}">{{ o.cognome }} {{ o.nome }}</option>
+      {% endfor %}
+    </select>
+    <input type="text" name="preferred_time_window" placeholder="Fascia oraria (es. Pomeriggio dopo le 16)" required class="border rounded-lg px-3 py-2 text-sm" />
+    <button type="submit" class="px-4 py-2 rounded-lg bg-slate-800 text-white text-sm font-medium hover:bg-slate-900">+ Aggiungi a Lista</button>
+  </form>
+
+  <div class="overflow-x-auto">
+    <table class="w-full text-sm text-left">
+      <thead class="bg-slate-50 text-xs uppercase text-slate-600">
+        <tr>
+          <th class="py-2 px-3">Paziente</th>
+          <th class="py-2 px-3">Osteopata</th>
+          <th class="py-2 px-3">Disponibilità</th>
+          <th class="py-2 px-3">Privacy</th>
+          <th class="py-2 px-3">Azioni</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        {% for w in waitlist %}
+        <tr>
+          <td class="py-2 px-3">{{ w.p_cognome }} {{ w.p_nome }} ({{ w.telefono_prefisso }} {{ w.telefono_numero }})</td>
+          <td class="py-2 px-3">{{ w.o_cognome or 'Qualsiasi' }}</td>
+          <td class="py-2 px-3">{{ w.preferred_time_window }}</td>
+          <td class="py-2 px-3">
+            {% if w.consenso_privacy %}
+              <span class="text-xs px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">Consenso OK</span>
+            {% else %}
+              <span class="text-xs px-2 py-0.5 rounded bg-rose-100 text-rose-800">Bloccato (No Privacy)</span>
+            {% endif %}
+          </td>
+          <td class="py-2 px-3">
+            <button onclick="removeWaitlist({{ w.id }})" class="text-xs text-rose-600 hover:underline">Rimuovi</button>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="py-4 text-center text-slate-400">Nessun paziente in lista d'attesa.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Modal Nuovo Appuntamento -->
+<div id="appt-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-xl max-w-lg w-full p-6 shadow-xl">
+    <h3 class="text-lg font-bold text-slate-900 mb-4">Nuovo Appuntamento</h3>
+    <form id="appt-form" class="space-y-3">
+      <div>
+        <label class="block text-xs font-medium text-slate-700 mb-1">Paziente</label>
+        <select name="patient_cf" required class="w-full border rounded-lg px-3 py-2 text-sm">
+          {% for p in patients %}
+          <option value="{{ p.codice_fiscale }}">{{ p.cognome }} {{ p.nome }} — {{ p.codice_fiscale }} ({{ p.stato }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% if user.role != 'Osteopata' %}
+      <div>
+        <label class="block text-xs font-medium text-slate-700 mb-1">Osteopata</label>
+        <select name="osteopath_id" required class="w-full border rounded-lg px-3 py-2 text-sm">
+          {% for o in osteopaths %}
+          <option value="{{ o.id }}">{{ o.cognome }} {{ o.nome }} ({{ o.specializzazione }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% endif %}
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Sala / Lettino</label>
+          <select name="room" class="w-full border rounded-lg px-3 py-2 text-sm">
+            <option value="Sala 1 (Lettino A)">Sala 1 (Lettino A)</option>
+            <option value="Sala 2 (Lettino B)">Sala 2 (Lettino B)</option>
+            <option value="Sala Pediatrica">Sala Pediatrica</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Prestazione</label>
+          <select name="service_id" required class="w-full border rounded-lg px-3 py-2 text-sm">
+            {% for s in services %}
+            <option value="{{ s.id }}">{{ s.nome }} ({{ s.durata_minuti }}m - € {{ s.tariffa }})</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Inizio</label>
+          <input type="datetime-local" name="start_datetime" required class="w-full border rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Fine</label>
+          <input type="datetime-local" name="end_datetime" required class="w-full border rounded-lg px-3 py-2 text-sm" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-700 mb-1">Note</label>
+        <input type="text" name="notes" class="w-full border rounded-lg px-3 py-2 text-sm" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeApptModal()" class="px-3 py-2 text-sm rounded-lg border">Annulla</button>
+        <button type="submit" class="px-4 py-2 text-sm rounded-lg bg-teal-600 text-white font-medium">Salva Appuntamento</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const statuses = ["Prenotato", "In sala d'attesa", "In corso", "Completato", "Assente"];
+
+  function openApptModal() {
+    document.getElementById("appt-modal").classList.remove("hidden");
+  }
+  function closeApptModal() {
+    document.getElementById("appt-modal").classList.add("hidden");
+  }
+
+  async function loadAppointments() {
+    const params = new URLSearchParams();
+    const d = document.getElementById("filter-date").value;
+    const ostEl = document.getElementById("filter-ost");
+    const room = document.getElementById("filter-room").value;
+    if (d) params.set("date", d);
+    if (ostEl && ostEl.value) params.set("osteopath_id", ostEl.value);
+    if (room && room !== "Tutte") params.set("room", room);
+
+    const res = await fetch(`/api/appointments?${params.toString()}`);
+    const rows = await res.json();
+    const tbody = document.getElementById("appts-tbody");
+    tbody.innerHTML = "";
+    if (!rows.length) {
+      tbody.innerHTML = `<tr><td colspan="8" class="py-6 text-center text-slate-400">Nessun appuntamento trovato con i filtri selezionati.</td></tr>`;
+      return;
+    }
+    for (const r of rows) {
+      const opts = statuses.map(st => `<option value="${st}" ${r.status === st ? "selected" : ""}>${st}</option>`).join("");
+      const remindBtn = r.consenso_privacy
+        ? `<button onclick="sendReminder(${r.id})" class="px-2 py-1 text-xs rounded bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100">Invia WA/Email</button>`
+        : `<span class="text-xs text-rose-600 font-medium" title="Consenso privacy non dato">Bloccato (Privacy)</span>`;
+
+      tbody.innerHTML += `
+        <tr>
+          <td class="py-2.5 px-3 font-medium whitespace-nowrap">${r.start_datetime.replace("T", " ")}</td>
+          <td class="py-2.5 px-3">${r.patient_cognome} ${r.patient_nome}<br><span class="text-xs text-slate-400">${r.patient_cf}</span></td>
+          <td class="py-2.5 px-3">${r.osteopath_cognome} ${r.osteopath_nome}</td>
+          <td class="py-2.5 px-3">${r.room}</td>
+          <td class="py-2.5 px-3">${r.service_nome}</td>
+          <td class="py-2.5 px-3">
+            <select onchange="updateStatus(${r.id}, this.value)" class="border rounded px-2 py-1 text-xs bg-slate-50">${opts}</select>
+          </td>
+          <td class="py-2.5 px-3">${remindBtn}</td>
+          <td class="py-2.5 px-3">
+            <button onclick="deleteAppt(${r.id})" class="text-xs text-rose-600 hover:underline">Elimina</button>
+          </td>
+        </tr>`;
+    }
+  }
+
+  async function updateStatus(id, status) {
+    const res = await fetch(`/api/appointments/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status }),
+    });
+    if (res.ok) showToast(`Stato aggiornato: ${status}`);
+  }
+
+  async function sendReminder(id) {
+    const res = await fetch(`/api/appointments/${id}/remind?channel=WhatsApp`, { method: "POST" });
+    const data = await res.json();
+    if (!res.ok) return showToast(data.detail || "Invio bloccato", true);
+    showToast(data.message || "Promemoria inviato");
+  }
+
+  async function deleteAppt(id) {
+    const res = await fetch(`/api/appointments/${id}`, { method: "DELETE" });
+    if (res.ok) {
+      showToast("Appuntamento eliminato");
+      loadAppointments();
+    }
+  }
+
+  document.getElementById("appt-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const body = Object.fromEntries(fd.entries());
+    if (!body.osteopath_id) body.osteopath_id = 1;
+    else body.osteopath_id = parseInt(body.osteopath_id, 10);
+    body.service_id = parseInt(body.service_id, 10);
+
+    const res = await fetch("/api/appointments", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    if (!res.ok) return showToast(data.detail || "Errore salvataggio appuntamento", true);
+    showToast("Appuntamento salvato");
+    closeApptModal();
+    loadAppointments();
+  });
+
+  document.getElementById("waitlist-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const body = Object.fromEntries(fd.entries());
+    body.preferred_osteopath_id = body.preferred_osteopath_id ? parseInt(body.preferred_osteopath_id, 10) : null;
+    const res = await fetch("/api/waitlist", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (res.ok) {
+      showToast("Aggiunto in lista d'attesa");
+      window.location.reload();
+    }
+  });
+
+  async function removeWaitlist(id) {
+    await fetch(`/api/waitlist/${id}`, { method: "DELETE" });
+    window.location.reload();
+  }
+
+  loadAppointments();
+</script>
+{% endblock %}

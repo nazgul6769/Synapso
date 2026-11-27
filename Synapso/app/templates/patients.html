@@ -1,0 +1,231 @@
+{% extends "base.html" %}
+{% block title %}Anagrafica Pazienti - AgendaOsteo{% endblock %}
+{% block content %}
+<div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-900">Anagrafica Pazienti (PK: Codice Fiscale)</h1>
+    <p class="text-sm text-slate-500">Schede anagrafiche, residenza, stato, consenso privacy booleano e stampa modulo</p>
+  </div>
+  {% if user.role in ['Admin', 'Segreteria', 'Programmatore'] %}
+  <button onclick="openPatientModal()" class="px-4 py-2 rounded-lg bg-teal-600 text-white text-sm font-medium hover:bg-teal-700">
+    + Nuovo Paziente
+  </button>
+  {% endif %}
+</div>
+
+<div class="bg-white p-4 rounded-xl border border-slate-200 mb-5">
+  <input id="search-patient" type="text" oninput="loadPatients()" placeholder="Cerca per Codice Fiscale, Nome, Cognome o Email..." class="w-full md:w-96 border rounded-lg px-3 py-2 text-sm" />
+</div>
+
+<div class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 overflow-x-auto">
+  <table class="w-full text-sm text-left">
+    <thead class="bg-slate-50 text-xs uppercase text-slate-600">
+      <tr>
+        <th class="py-2.5 px-3">Codice Fiscale (PK)</th>
+        <th class="py-2.5 px-3">Cognome & Nome</th>
+        <th class="py-2.5 px-3">Residenza</th>
+        <th class="py-2.5 px-3">Contatti</th>
+        <th class="py-2.5 px-3">Nascita / Reg.</th>
+        <th class="py-2.5 px-3">Stato</th>
+        <th class="py-2.5 px-3">Consenso Privacy</th>
+        <th class="py-2.5 px-3">Modulo & Azioni</th>
+      </tr>
+    </thead>
+    <tbody id="patients-tbody" class="divide-y divide-slate-100"></tbody>
+  </table>
+</div>
+
+<!-- Modal Paziente -->
+<div id="patient-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 overflow-y-auto">
+  <div class="bg-white rounded-xl max-w-2xl w-full p-6 shadow-xl my-8">
+    <h3 id="patient-modal-title" class="text-lg font-bold text-slate-900 mb-4">Nuovo Paziente</h3>
+    <form id="patient-form" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+      <input type="hidden" id="is-edit-patient" value="0" />
+      <div>
+        <label class="block text-xs font-medium mb-1">Codice Fiscale (PK)</label>
+        <input type="text" id="p_cf" name="codice_fiscale" required class="w-full border rounded-lg px-3 py-2 text-sm uppercase" />
+      </div>
+      <div>
+        <label class="block text-xs font-medium mb-1">Data di nascita</label>
+        <input type="date" id="p_dob" name="data_nascita" required class="w-full border rounded-lg px-3 py-2 text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs font-medium mb-1">Nome</label>
+        <input type="text" id="p_nome" name="nome" required class="w-full border rounded-lg px-3 py-2 text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs font-medium mb-1">Cognome</label>
+        <input type="text" id="p_cognome" name="cognome" required class="w-full border rounded-lg px-3 py-2 text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs font-medium mb-1">Via</label>
+        <input type="text" id="p_via" name="indirizzo_via" required class="w-full border rounded-lg px-3 py-2 text-sm" />
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-xs font-medium mb-1">N° Civico</label>
+          <input type="text" id="p_civico" name="indirizzo_civico" required class="w-full border rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium mb-1">CAP</label>
+          <input type="text" id="p_cap" name="indirizzo_cap" required class="w-full border rounded-lg px-3 py-2 text-sm" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-medium mb-1">Paese / Comune</label>
+        <input type="text" id="p_comune" name="indirizzo_comune" required class="w-full border rounded-lg px-3 py-2 text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs font-medium mb-1">Provincia (Sigla)</label>
+        <input type="text" id="p_prov" name="indirizzo_provincia" maxlength="2" required class="w-full border rounded-lg px-3 py-2 text-sm uppercase" />
+      </div>
+      <div>
+        <label class="block text-xs font-medium mb-1">Email</label>
+        <input type="email" id="p_email" name="email" required class="w-full border rounded-lg px-3 py-2 text-sm" />
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        <div>
+          <label class="block text-xs font-medium mb-1">Prefisso</label>
+          <input type="text" id="p_pref" name="telefono_prefisso" value="+39" required class="w-full border rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div class="col-span-2">
+          <label class="block text-xs font-medium mb-1">Telefono</label>
+          <input type="text" id="p_tel" name="telefono_numero" required class="w-full border rounded-lg px-3 py-2 text-sm" />
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-medium mb-1">Stato Paziente</label>
+        <select id="p_stato" name="stato" class="w-full border rounded-lg px-3 py-2 text-sm">
+          <option value="Attivo">Attivo</option>
+          <option value="Inattivo">Inattivo</option>
+          <option value="Bloccato">Bloccato</option>
+        </select>
+      </div>
+      <div class="flex items-center pt-5">
+        <label class="flex items-center gap-2 text-sm font-medium cursor-pointer">
+          <input type="checkbox" id="p_privacy" name="consenso_privacy" class="rounded" />
+          <span>Consenso Privacy (true / false)</span>
+        </label>
+      </div>
+      <div class="md:col-span-2 flex justify-end gap-2 pt-3">
+        <button type="button" onclick="closePatientModal()" class="px-3 py-2 text-sm rounded-lg border">Annulla</button>
+        <button type="submit" class="px-4 py-2 text-sm rounded-lg bg-teal-600 text-white font-medium">Salva Scheda</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const canEditPatients = {{ 'true' if user.role in ['Admin', 'Segreteria', 'Programmatore'] else 'false' }};
+  let cachedPatients = [];
+
+  function openPatientModal(p = null) {
+    const form = document.getElementById("patient-form");
+    form.reset();
+    if (p) {
+      document.getElementById("patient-modal-title").textContent = `Modifica Paziente ${p.codice_fiscale}`;
+      document.getElementById("is-edit-patient").value = "1";
+      document.getElementById("p_cf").value = p.codice_fiscale;
+      document.getElementById("p_cf").readOnly = true;
+      document.getElementById("p_nome").value = p.nome;
+      document.getElementById("p_cognome").value = p.cognome;
+      document.getElementById("p_dob").value = p.data_nascita;
+      document.getElementById("p_via").value = p.indirizzo_via;
+      document.getElementById("p_civico").value = p.indirizzo_civico;
+      document.getElementById("p_cap").value = p.indirizzo_cap;
+      document.getElementById("p_comune").value = p.indirizzo_comune;
+      document.getElementById("p_prov").value = p.indirizzo_provincia;
+      document.getElementById("p_email").value = p.email;
+      document.getElementById("p_pref").value = p.telefono_prefisso;
+      document.getElementById("p_tel").value = p.telefono_numero;
+      document.getElementById("p_stato").value = p.stato;
+      document.getElementById("p_privacy").checked = Boolean(p.consenso_privacy);
+    } else {
+      document.getElementById("patient-modal-title").textContent = "Nuovo Paziente";
+      document.getElementById("is-edit-patient").value = "0";
+      document.getElementById("p_cf").readOnly = false;
+      document.getElementById("p_pref").value = "+39";
+    }
+    document.getElementById("patient-modal").classList.remove("hidden");
+  }
+
+  function closePatientModal() {
+    document.getElementById("patient-modal").classList.add("hidden");
+  }
+
+  async function loadPatients() {
+    const q = document.getElementById("search-patient").value;
+    const res = await fetch(`/api/patients?q=${encodeURIComponent(q)}`);
+    cachedPatients = await res.json();
+    const tbody = document.getElementById("patients-tbody");
+    tbody.innerHTML = "";
+    for (const p of cachedPatients) {
+      const privBadge = p.consenso_privacy
+        ? `<span class="px-2 py-0.5 text-xs rounded bg-emerald-100 text-emerald-800 font-medium">true (Dato)</span>`
+        : `<span class="px-2 py-0.5 text-xs rounded bg-rose-100 text-rose-800 font-medium">false (Bloccato)</span>`;
+      const statoBadge = p.stato === "Bloccato"
+        ? `<span class="px-2 py-0.5 text-xs rounded bg-rose-100 text-rose-800">Bloccato</span>`
+        : `<span class="px-2 py-0.5 text-xs rounded bg-slate-100 text-slate-800">${p.stato}</span>`;
+
+      tbody.innerHTML += `
+        <tr>
+          <td class="py-2.5 px-3 font-mono text-xs font-semibold">${p.codice_fiscale}</td>
+          <td class="py-2.5 px-3 font-medium">${p.cognome} ${p.nome}</td>
+          <td class="py-2.5 px-3 text-xs">${p.indirizzo_via}, ${p.indirizzo_civico} — ${p.indirizzo_cap} ${p.indirizzo_comune} (${p.indirizzo_provincia})</td>
+          <td class="py-2.5 px-3 text-xs">${p.telefono_prefisso} ${p.telefono_numero}<br>${p.email}</td>
+          <td class="py-2.5 px-3 text-xs">Nasc: ${p.data_nascita}<br>Reg: ${p.data_registrazione}</td>
+          <td class="py-2.5 px-3">${statoBadge}</td>
+          <td class="py-2.5 px-3">${privBadge}</td>
+          <td class="py-2.5 px-3 space-y-1">
+            <a href="/api/patients/${p.codice_fiscale}/consent-form" target="_blank" class="inline-block text-xs text-teal-700 hover:underline">Stampa Modulo</a><br>
+            ${canEditPatients ? `<button onclick="editByCf('${p.codice_fiscale}')" class="text-xs text-slate-700 hover:underline">Modifica</button>` : ""}
+          </td>
+        </tr>`;
+    }
+  }
+
+  function editByCf(cf) {
+    const found = cachedPatients.find(x => x.codice_fiscale === cf);
+    if (found) openPatientModal(found);
+  }
+
+  document.getElementById("patient-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const isEdit = document.getElementById("is-edit-patient").value === "1";
+    const cf = document.getElementById("p_cf").value.trim().toUpperCase();
+    const body = {
+      codice_fiscale: cf,
+      nome: document.getElementById("p_nome").value,
+      cognome: document.getElementById("p_cognome").value,
+      data_nascita: document.getElementById("p_dob").value,
+      indirizzo_via: document.getElementById("p_via").value,
+      indirizzo_civico: document.getElementById("p_civico").value,
+      indirizzo_cap: document.getElementById("p_cap").value,
+      indirizzo_comune: document.getElementById("p_comune").value,
+      indirizzo_provincia: document.getElementById("p_prov").value,
+      email: document.getElementById("p_email").value,
+      telefono_prefisso: document.getElementById("p_pref").value,
+      telefono_numero: document.getElementById("p_tel").value,
+      stato: document.getElementById("p_stato").value,
+      consenso_privacy: document.getElementById("p_privacy").checked,
+    };
+
+    const url = isEdit ? `/api/patients/${cf}` : "/api/patients";
+    const method = isEdit ? "PUT" : "POST";
+    const res = await fetch(url, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    if (!res.ok) return showToast(data.detail || "Errore salvataggio paziente", true);
+    showToast("Scheda paziente salvata");
+    closePatientModal();
+    loadPatients();
+  });
+
+  loadPatients();
+</script>
+{% endblock %}

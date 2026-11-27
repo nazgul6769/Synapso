@@ -1,0 +1,258 @@
+{% extends "base.html" %}
+{% block title %}Area Programmatore - AgendaOsteo{% endblock %}
+{% block content %}
+<div class="mb-6">
+  <h1 class="text-2xl font-bold text-slate-900">Area Programmatore (System Admin)</h1>
+  <p class="text-sm text-slate-500">Gestione progetti/ticket, audit log, backup/ripristino database, integrazioni SMTP/STS/promemoria e reset credenziali</p>
+</div>
+
+<!-- 1. Gestione Progetti & Ticket -->
+<div class="bg-white rounded-xl border border-slate-200 p-5 mb-6 shadow-sm">
+  <h2 class="text-base font-bold text-slate-800 mb-3">1. Gestione Progetti, Ticket & Release Notes</h2>
+  <form id="ticket-form" class="grid grid-cols-1 md:grid-cols-4 gap-3 mb-4">
+    <input type="text" name="titolo" placeholder="Titolo ticket / funzionalità" required class="border rounded-lg px-3 py-2 text-sm md:col-span-2" />
+    <select name="priorita" class="border rounded-lg px-3 py-2 text-sm">
+      <option value="Bassa">Bassa</option>
+      <option value="Media" selected>Media</option>
+      <option value="Alta">Alta</option>
+    </select>
+    <select name="stato" class="border rounded-lg px-3 py-2 text-sm">
+      <option value="Aperto">Aperto</option>
+      <option value="In Corso">In Corso</option>
+      <option value="Rilasciato">Rilasciato</option>
+    </select>
+    <input type="text" name="release_notes" placeholder="Note tecniche di rilascio" class="border rounded-lg px-3 py-2 text-sm md:col-span-3" />
+    <button type="submit" class="px-4 py-2 rounded-lg bg-teal-600 text-white text-sm font-medium">+ Crea Ticket</button>
+  </form>
+  <div id="tickets-list" class="space-y-2 text-sm"></div>
+</div>
+
+<!-- 2. Backup & Ripristino DB -->
+<div class="bg-white rounded-xl border border-slate-200 p-5 mb-6 shadow-sm">
+  <h2 class="text-base font-bold text-slate-800 mb-3">2. Backup & Ripristino Database</h2>
+  <div class="flex flex-wrap items-center gap-4">
+    <a href="/api/dev/backup/export" class="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm font-medium hover:bg-slate-800">
+      Scarica Backup Completo (.json)
+    </a>
+    <form id="restore-form" class="flex items-center gap-2">
+      <input type="file" id="restore-file" accept=".json,application/json" required class="text-xs border rounded-lg p-1.5" />
+      <button type="submit" class="px-3 py-2 rounded-lg bg-amber-600 text-white text-xs font-medium hover:bg-amber-700">Ripristina Database</button>
+    </form>
+  </div>
+</div>
+
+<!-- 3. Configurazione Integrazioni -->
+<div class="bg-white rounded-xl border border-slate-200 p-5 mb-6 shadow-sm">
+  <h2 class="text-base font-bold text-slate-800 mb-3">3. Configurazione Integrazioni (SMTP, Sistema Tessera Sanitaria, Promemoria)</h2>
+  <form id="config-form" class="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
+    <div>
+      <label class="block text-xs font-medium mb-1">SMTP Host</label>
+      <input id="cfg-smtp-host" type="text" class="w-full border rounded-lg px-3 py-2" />
+    </div>
+    <div>
+      <label class="block text-xs font-medium mb-1">SMTP Port</label>
+      <input id="cfg-smtp-port" type="number" class="w-full border rounded-lg px-3 py-2" />
+    </div>
+    <div>
+      <label class="block text-xs font-medium mb-1">SMTP User</label>
+      <input id="cfg-smtp-user" type="text" class="w-full border rounded-lg px-3 py-2" />
+    </div>
+    <div>
+      <label class="block text-xs font-medium mb-1">Codice Fiscale Proprietario STS</label>
+      <input id="cfg-sts-cf" type="text" class="w-full border rounded-lg px-3 py-2 uppercase" />
+    </div>
+    <div>
+      <label class="block text-xs font-medium mb-1">PIN STS</label>
+      <input id="cfg-sts-pin" type="text" class="w-full border rounded-lg px-3" />
+    </div>
+    <div>
+      <label class="block text-xs font-medium mb-1">Ore anticipo promemoria</label>
+      <input id="cfg-rem-hours" type="number" class="w-full border rounded-lg px-3 py-2" />
+    </div>
+    <div class="md:col-span-3 flex flex-wrap gap-5 pt-1">
+      <label class="flex items-center gap-2"><input id="cfg-sts-en" type="checkbox" /> Abilita Tracciati XML STS</label>
+      <label class="flex items-center gap-2"><input id="cfg-wa-en" type="checkbox" /> Promemoria WhatsApp</label>
+      <label class="flex items-center gap-2"><input id="cfg-em-en" type="checkbox" /> Promemoria Email</label>
+      <label class="flex items-center gap-2"><input id="cfg-sms-en" type="checkbox" /> Promemoria SMS</label>
+    </div>
+    <div class="md:col-span-3">
+      <button type="submit" class="px-4 py-2 rounded-lg bg-teal-600 text-white text-sm font-medium">Salva Configurazione</button>
+    </div>
+  </form>
+</div>
+
+<!-- 4. Reset Credenziali Utenti -->
+<div class="bg-white rounded-xl border border-slate-200 p-5 mb-6 shadow-sm">
+  <h2 class="text-base font-bold text-slate-800 mb-3">4. Gestione Ruoli & Reset Credenziali Utenti</h2>
+  <form id="reset-cred-form" class="grid grid-cols-1 md:grid-cols-4 gap-3 text-sm">
+    <select name="user_id" class="border rounded-lg px-3 py-2">
+      {% for u in all_users %}
+      <option value="{{ u.id }}">{{ u.cognome }} {{ u.nome }} ({{ u.role }}) - {{ u.email }}</option>
+      {% endfor %}
+    </select>
+    <input type="email" name="new_email" placeholder="Nuova email (opzionale)" class="border rounded-lg px-3 py-2" />
+    <input type="password" name="new_password" placeholder="Nuova password (opzionale)" class="border rounded-lg px-3 py-2" />
+    <button type="submit" class="px-4 py-2 rounded-lg bg-slate-800 text-white font-medium">Aggiorna Credenziali</button>
+  </form>
+</div>
+
+<!-- 5. Audit Log -->
+<div class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm overflow-x-auto">
+  <h2 class="text-base font-bold text-slate-800 mb-3">5. Audit Log & Sicurezza</h2>
+  <table class="w-full text-xs text-left">
+    <thead class="bg-slate-50 uppercase text-slate-600">
+      <tr>
+        <th class="py-2 px-3">Timestamp</th>
+        <th class="py-2 px-3">Utente</th>
+        <th class="py-2 px-3">Ruolo</th>
+        <th class="py-2 px-3">Azione</th>
+        <th class="py-2 px-3">Target</th>
+        <th class="py-2 px-3">Dettagli</th>
+      </tr>
+    </thead>
+    <tbody id="audit-tbody" class="divide-y divide-slate-100"></tbody>
+  </table>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function loadTickets() {
+    const res = await fetch("/api/dev/tickets");
+    const rows = await res.json();
+    const box = document.getElementById("tickets-list");
+    box.innerHTML = rows.map(t => `
+      <div class="p-3 rounded-lg bg-slate-50 border flex flex-wrap justify-between items-center gap-2">
+        <div>
+          <span class="font-bold">#${t.id} ${t.titolo}</span>
+          <span class="ml-2 text-xs px-2 py-0.5 rounded bg-teal-100 text-teal-800">${t.stato}</span>
+          <span class="ml-1 text-xs text-slate-500">[Priorità: ${t.priorita}]</span>
+          <div class="text-xs text-slate-600 mt-1">Release notes: ${t.release_notes || "-"}</div>
+        </div>
+        <select onchange="updateTicketStatus(${t.id}, this.value)" class="border rounded px-2 py-1 text-xs bg-white">
+          <option value="Aperto" ${t.stato === "Aperto" ? "selected" : ""}>Aperto</option>
+          <option value="In Corso" ${t.stato === "In Corso" ? "selected" : ""}>In Corso</option>
+          <option value="Rilasciato" ${t.stato === "Rilasciato" ? "selected" : ""}>Rilasciato</option>
+        </select>
+      </div>
+    `).join("");
+  }
+
+  async function updateTicketStatus(id, stato) {
+    await fetch(`/api/dev/tickets/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ stato }),
+    });
+    showToast("Stato ticket aggiornato");
+    loadTickets();
+    loadAudit();
+  }
+
+  document.getElementById("ticket-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const body = Object.fromEntries(new FormData(e.target).entries());
+    const res = await fetch("/api/dev/tickets", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (res.ok) {
+      showToast("Ticket creato");
+      e.target.reset();
+      loadTickets();
+      loadAudit();
+    }
+  });
+
+  async function loadConfig() {
+    const res = await fetch("/api/dev/config");
+    const c = await res.json();
+    document.getElementById("cfg-smtp-host").value = c.smtp_host;
+    document.getElementById("cfg-smtp-port").value = c.smtp_port;
+    document.getElementById("cfg-smtp-user").value = c.smtp_user;
+    document.getElementById("cfg-sts-cf").value = c.sts_fiscal_code;
+    document.getElementById("cfg-sts-pin").value = c.sts_pin;
+    document.getElementById("cfg-rem-hours").value = c.reminder_hours_before;
+    document.getElementById("cfg-sts-en").checked = c.sts_enabled;
+    document.getElementById("cfg-wa-en").checked = c.reminder_whatsapp_enabled;
+    document.getElementById("cfg-em-en").checked = c.reminder_email_enabled;
+    document.getElementById("cfg-sms-en").checked = c.reminder_sms_enabled;
+  }
+
+  document.getElementById("config-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const body = {
+      smtp_host: document.getElementById("cfg-smtp-host").value,
+      smtp_port: parseInt(document.getElementById("cfg-smtp-port").value, 10),
+      smtp_user: document.getElementById("cfg-smtp-user").value,
+      smtp_sender: document.getElementById("cfg-smtp-user").value,
+      sts_fiscal_code: document.getElementById("cfg-sts-cf").value,
+      sts_pin: document.getElementById("cfg-sts-pin").value,
+      reminder_hours_before: parseInt(document.getElementById("cfg-rem-hours").value, 10),
+      sts_enabled: document.getElementById("cfg-sts-en").checked,
+      reminder_whatsapp_enabled: document.getElementById("cfg-wa-en").checked,
+      reminder_email_enabled: document.getElementById("cfg-em-en").checked,
+      reminder_sms_enabled: document.getElementById("cfg-sms-en").checked,
+    };
+    const res = await fetch("/api/dev/config", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (res.ok) {
+      showToast("Configurazione salvata");
+      loadAudit();
+    }
+  });
+
+  document.getElementById("reset-cred-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const body = Object.fromEntries(new FormData(e.target).entries());
+    body.user_id = parseInt(body.user_id, 10);
+    const res = await fetch("/api/dev/reset-user-credentials", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (res.ok) {
+      showToast("Credenziali aggiornate");
+      e.target.reset();
+      loadAudit();
+    }
+  });
+
+  document.getElementById("restore-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const inp = document.getElementById("restore-file");
+    if (!inp.files.length) return;
+    const fd = new FormData();
+    fd.append("file", inp.files[0]);
+    const res = await fetch("/api/dev/backup/import", { method: "POST", body: fd });
+    const data = await res.json();
+    if (!res.ok) return showToast(data.detail || "Errore ripristino", true);
+    showToast(data.message || "Database ripristinato");
+    loadAudit();
+  });
+
+  async function loadAudit() {
+    const res = await fetch("/api/dev/audit-logs");
+    const rows = await res.json();
+    const tbody = document.getElementById("audit-tbody");
+    tbody.innerHTML = rows.map(r => `
+      <tr>
+        <td class="py-1.5 px-3 whitespace-nowrap">${r.timestamp}</td>
+        <td class="py-1.5 px-3">${r.actor_email}</td>
+        <td class="py-1.5 px-3">${r.actor_role}</td>
+        <td class="py-1.5 px-3 font-mono">${r.action}</td>
+        <td class="py-1.5 px-3">${r.target}</td>
+        <td class="py-1.5 px-3">${r.details || ""}</td>
+      </tr>
+    `).join("");
+  }
+
+  loadTickets();
+  loadConfig();
+  loadAudit();
+</script>
+{% endblock %}

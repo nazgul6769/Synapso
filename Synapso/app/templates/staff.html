@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}Gestione Personale - AgendaOsteo{% endblock %}
+{% block content %}
+<div class="mb-6">
+  <h1 class="text-2xl font-bold text-slate-900">Gestione Personale / Collaboratori</h1>
+  <p class="text-sm text-slate-500">Codice Fiscale/ID, Email e Password richiesti al login per l'Osteopata, specializzazione e compenso</p>
+</div>
+
+<div class="bg-white rounded-xl border border-slate-200 p-5 mb-6 shadow-sm">
+  <h2 class="text-sm font-bold uppercase text-slate-600 mb-3">Aggiungi Collaboratore / Membro Staff</h2>
+  <form id="staff-form" class="grid grid-cols-1 md:grid-cols-4 gap-3">
+    <input type="text" name="codice_fiscale_id" placeholder="Codice Fiscale / ID" required class="border rounded-lg px-3 py-2 text-sm uppercase" />
+    <input type="text" name="nome" placeholder="Nome" required class="border rounded-lg px-3 py-2 text-sm" />
+    <input type="text" name="cognome" placeholder="Cognome" required class="border rounded-lg px-3 py-2 text-sm" />
+    <input type="email" name="email" placeholder="Email" required class="border rounded-lg px-3 py-2 text-sm" />
+    <input type="password" name="password" placeholder="Password iniziale" required class="border rounded-lg px-3 py-2 text-sm" />
+    <select name="role" class="border rounded-lg px-3 py-2 text-sm">
+      <option value="Osteopata">Osteopata</option>
+      <option value="Segreteria">Segreteria</option>
+      <option value="Admin">Admin</option>
+    </select>
+    <input type="text" name="specializzazione" placeholder="Specializzazione (es. Pediatrica, Sportiva)" class="border rounded-lg px-3 py-2 text-sm" />
+    <div class="flex gap-2">
+      <select name="compenso_tipo" class="border rounded-lg px-2 py-2 text-xs">
+        <option value="Percentuale">% Compenso</option>
+        <option value="Tariffa">€ Tariffa</option>
+      </select>
+      <input type="number" step="0.5" name="compenso_valore" value="50" class="w-20 border rounded-lg px-2 py-2 text-sm" />
+      <button type="submit" class="px-3 py-2 rounded-lg bg-teal-600 text-white text-sm font-medium">+</button>
+    </div>
+  </form>
+</div>
+
+<div class="bg-white rounded-xl border border-slate-200 p-4 shadow-sm overflow-x-auto">
+  <table class="w-full text-sm text-left">
+    <thead class="bg-slate-50 text-xs uppercase text-slate-600">
+      <tr>
+        <th class="py-2.5 px-3">CF / ID</th>
+        <th class="py-2.5 px-3">Nome & Cognome</th>
+        <th class="py-2.5 px-3">Email</th>
+        <th class="py-2.5 px-3">Ruolo</th>
+        <th class="py-2.5 px-3">Specializzazione</th>
+        <th class="py-2.5 px-3">Compenso</th>
+        <th class="py-2.5 px-3">Stato</th>
+      </tr>
+    </thead>
+    <tbody id="staff-tbody" class="divide-y divide-slate-100"></tbody>
+  </table>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function loadStaff() {
+    const res = await fetch("/api/staff");
+    const rows = await res.json();
+    const tbody = document.getElementById("staff-tbody");
+    tbody.innerHTML = "";
+    for (const s of rows) {
+      const comp = s.compenso_tipo === "Percentuale" ? `${s.compenso_valore}%` : `€ ${Number(s.compenso_valore).toFixed(2)}`;
+      tbody.innerHTML += `
+        <tr>
+          <td class="py-2.5 px-3 font-mono text-xs">${s.codice_fiscale_id || "-"}</td>
+          <td class="py-2.5 px-3 font-medium">${s.cognome} ${s.nome}</td>
+          <td class="py-2.5 px-3">${s.email}</td>
+          <td class="py-2.5 px-3">${s.role}</td>
+          <td class="py-2.5 px-3 text-xs">${s.specializzazione || "-"}</td>
+          <td class="py-2.5 px-3">${comp}</td>
+          <td class="py-2.5 px-3">
+            <button onclick="toggleActive(${s.id}, ${s.attivo ? 0 : 1})" class="text-xs px-2 py-1 rounded ${s.attivo ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-rose-800"}">
+              ${s.attivo ? "Attivo" : "Disattivato"}
+            </button>
+          </td>
+        </tr>`;
+    }
+  }
+
+  async function toggleActive(id, nextActive) {
+    const res = await fetch(`/api/staff/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ attivo: Boolean(nextActive) }),
+    });
+    if (res.ok) {
+      showToast("Stato collaboratore aggiornato");
+      loadStaff();
+    }
+  }
+
+  document.getElementById("staff-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const body = Object.fromEntries(new FormData(e.target).entries());
+    body.compenso_valore = parseFloat(body.compenso_valore || "0");
+    body.attivo = true;
+    const res = await fetch("/api/staff", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    if (!res.ok) return showToast(data.detail || "Errore creazione collaboratore", true);
+    showToast("Collaboratore creato");
+    e.target.reset();
+    loadStaff();
+  });
+
+  loadStaff();
+</script>
+{% endblock %}

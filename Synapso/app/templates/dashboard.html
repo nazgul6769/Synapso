@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - AgendaOsteo{% endblock %}
+{% block content %}
+<div class="mb-6">
+  <h1 class="text-2xl font-bold text-slate-900">Dashboard Operativa</h1>
+  <p class="text-sm text-slate-500">Data odierna: {{ today_str }} — Riepilogo adattato al profilo <strong>{{ user.role }}</strong></p>
+</div>
+
+<div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+  <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
+    <div class="text-xs text-slate-500 uppercase font-semibold">Appuntamenti Oggi</div>
+    <div class="text-2xl font-bold text-slate-900 mt-1">{{ today_appts|length }}</div>
+  </div>
+  <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
+    <div class="text-xs text-slate-500 uppercase font-semibold">In Sala d'Attesa</div>
+    <div class="text-2xl font-bold text-amber-600 mt-1">{{ waiting_count }}</div>
+  </div>
+  {% if user.role == 'Osteopata' %}
+  <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
+    <div class="text-xs text-slate-500 uppercase font-semibold">Sedute Completate (Mese)</div>
+    <div class="text-2xl font-bold text-teal-700 mt-1">{{ my_month_completed }}</div>
+  </div>
+  {% else %}
+  <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
+    <div class="text-xs text-slate-500 uppercase font-semibold">Pazienti Anagrafati</div>
+    <div class="text-2xl font-bold text-slate-900 mt-1">{{ total_patients }}</div>
+  </div>
+  {% endif %}
+  <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
+    <div class="text-xs text-slate-500 uppercase font-semibold">Richieste Carrello in Attesa</div>
+    <div class="text-2xl font-bold text-indigo-700 mt-1">{{ pending_supplies }}</div>
+  </div>
+</div>
+
+{% if finance_summary %}
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+  <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-4">
+    <div class="text-xs font-semibold text-emerald-800 uppercase">Entrate Totali</div>
+    <div class="text-2xl font-bold text-emerald-900 mt-1">€ {{ "%.2f"|format(finance_summary.entrate) }}</div>
+  </div>
+  <div class="bg-rose-50 border border-rose-200 rounded-xl p-4">
+    <div class="text-xs font-semibold text-rose-800 uppercase">Uscite Totali</div>
+    <div class="text-2xl font-bold text-rose-900 mt-1">€ {{ "%.2f"|format(finance_summary.uscite) }}</div>
+  </div>
+  <div class="bg-slate-900 text-white rounded-xl p-4">
+    <div class="text-xs font-semibold text-teal-300 uppercase">Saldo Netto</div>
+    <div class="text-2xl font-bold mt-1">€ {{ "%.2f"|format(finance_summary.saldo) }}</div>
+  </div>
+</div>
+{% endif %}
+
+<div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
+  <div class="flex items-center justify-between mb-4">
+    <h2 class="text-base font-semibold text-slate-800">Agenda del Giorno</h2>
+    <a href="/agenda" class="text-sm text-teal-700 font-medium hover:underline">Vai all'Agenda completa →</a>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="w-full text-sm text-left">
+      <thead class="bg-slate-50 text-slate-600 text-xs uppercase">
+        <tr>
+          <th class="py-2.5 px-3">Orario</th>
+          <th class="py-2.5 px-3">Paziente</th>
+          <th class="py-2.5 px-3">Osteopata</th>
+          <th class="py-2.5 px-3">Sala / Lettino</th>
+          <th class="py-2.5 px-3">Prestazione</th>
+          <th class="py-2.5 px-3">Stato</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        {% for a in today_appts %}
+        <tr>
+          <td class="py-2.5 px-3 font-medium">{{ a.start_datetime[11:] }} - {{ a.end_datetime[11:] }}</td>
+          <td class="py-2.5 px-3">{{ a.p_cognome }} {{ a.p_nome }}</td>
+          <td class="py-2.5 px-3">{{ a.o_cognome }} {{ a.o_nome }}</td>
+          <td class="py-2.5 px-3">{{ a.room }}</td>
+          <td class="py-2.5 px-3">{{ a.s_nome }}</td>
+          <td class="py-2.5 px-3">
+            <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-800">{{ a.status }}</span>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="py-6 text-center text-slate-400">Nessun appuntamento programmato per oggi.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

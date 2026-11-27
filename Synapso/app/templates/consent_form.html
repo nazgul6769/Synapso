@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <title>Modulo Consenso Privacy - {{ patient.cognome }} {{ patient.nome }}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-white text-slate-900 p-8 max-w-3xl mx-auto">
+  <div class="flex justify-between items-start border-b pb-4 mb-6">
+    <div>
+      <h1 class="text-xl font-bold">INFORMATIVA E CONSENSO AL TRATTAMENTO DATI (GDPR / SANITARIO)</h1>
+      <p class="text-xs text-slate-500">Studio Osteopatico — Data stampa: {{ print_date }}</p>
+    </div>
+    <button onclick="window.print()" class="print:hidden px-4 py-2 rounded bg-teal-700 text-white text-sm">Stampa / Salva PDF</button>
+  </div>
+
+  <div class="text-sm space-y-2 mb-6 bg-slate-50 p-4 rounded-lg border">
+    <div><strong>Paziente:</strong> {{ patient.cognome }} {{ patient.nome }}</div>
+    <div><strong>Codice Fiscale:</strong> {{ patient.codice_fiscale }}</div>
+    <div><strong>Data di nascita:</strong> {{ patient.data_nascita }}</div>
+    <div><strong>Residenza:</strong> {{ patient.indirizzo_via }}, {{ patient.indirizzo_civico }} — {{ patient.indirizzo_cap }} {{ patient.indirizzo_comune }} ({{ patient.indirizzo_provincia }})</div>
+    <div><strong>Contatti:</strong> {{ patient.telefono_prefisso }} {{ patient.telefono_numero }} — {{ patient.email }}</div>
+  </div>
+
+  <p class="text-sm leading-relaxed mb-4">
+    Il/La sottoscritto/a dichiara di aver ricevuto l'informativa relativa al trattamento dei dati personali e sanitari funzionali all'attività osteopatica e ai promemoria d'appuntamento.
+  </p>
+  <p class="text-sm font-semibold mb-8">
+    Stato attuale consenso a sistema: <strong>{{ 'CONSENSO DATO (true)' if patient.consenso_privacy else 'CONSENSO NON DATO (false - comunicazioni bloccate)' }}</strong>
+  </p>
+
+  <div class="grid grid-cols-2 gap-8 pt-6 text-sm">
+    <div>
+      <div class="border-t border-slate-400 pt-2 text-center">Firma del Paziente / Esercente Responsabilità Genitoriale</div>
+    </div>
+    <div>
+      <div class="border-t border-slate-400 pt-2 text-center">Timbro e Firma Studio Osteopatico</div>
+    </div>
+  </div>
+</body>
+</html>

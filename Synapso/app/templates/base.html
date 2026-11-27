@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}AgendaOsteo{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+  <div class="flex min-h-screen">
+    <!-- Sidebar -->
+    <aside class="w-64 bg-slate-900 text-slate-100 flex flex-col justify-between shrink-0">
+      <div>
+        <div class="px-5 py-4 border-b border-slate-800">
+          <div class="text-lg font-bold tracking-tight text-teal-400">AgendaOsteo</div>
+          <div class="text-xs text-slate-400 mt-0.5">{{ user.nome }} {{ user.cognome }}</div>
+          <span class="inline-block mt-1.5 px-2 py-0.5 text-xs font-medium rounded bg-teal-500/20 text-teal-300 border border-teal-500/30">
+            {{ user.role }}
+          </span>
+        </div>
+
+        <nav class="p-3 space-y-1 text-sm">
+          <a href="/dashboard" class="block px-3 py-2 rounded-lg {% if active_nav == 'dashboard' %}bg-teal-600 text-white font-medium{% else %}text-slate-300 hover:bg-slate-800{% endif %}">
+            Dashboard
+          </a>
+          <a href="/agenda" class="block px-3 py-2 rounded-lg {% if active_nav == 'agenda' %}bg-teal-600 text-white font-medium{% else %}text-slate-300 hover:bg-slate-800{% endif %}">
+            Agenda & Accettazione
+          </a>
+          <a href="/pazienti" class="block px-3 py-2 rounded-lg {% if active_nav == 'pazienti' %}bg-teal-600 text-white font-medium{% else %}text-slate-300 hover:bg-slate-800{% endif %}">
+            Anagrafica Pazienti
+          </a>
+
+          {% if user.role in ['Osteopata', 'Admin', 'Programmatore'] %}
+          <a href="/cartelle-cliniche" class="block px-3 py-2 rounded-lg {% if active_nav == 'cartelle' %}bg-teal-600 text-white font-medium{% else %}text-slate-300 hover:bg-slate-800{% endif %}">
+            Cartelle Cliniche SOAP
+          </a>
+          {% endif %}
+
+          {% if user.role in ['Admin', 'Segreteria', 'Programmatore'] %}
+          <a href="/listino" class="block px-3 py-2 rounded-lg {% if active_nav == 'listino' %}bg-teal-600 text-white font-medium{% else %}text-slate-300 hover:bg-slate-800{% endif %}">
+            Listino Prestazioni
+          </a>
+          <a href="/fatturazione" class="block px-3 py-2 rounded-lg {% if active_nav == 'fatturazione' %}bg-teal-600 text-white font-medium{% else %}text-slate-300 hover:bg-slate-800{% endif %}">
+            Fatturazione
+          </a>
+          {% endif %}
+
+          {% if user.role in ['Admin', 'Programmatore'] %}
+          <a href="/flusso-monetario" class="block px-3 py-2 rounded-lg {% if active_nav == 'flusso' %}bg-teal-600 text-white font-medium{% else %}text-slate-300 hover:bg-slate-800{% endif %}">
+            Flusso Monetario & KPI
+          </a>
+          <a href="/personale" class="block px-3 py-2 rounded-lg {% if active_nav == 'personale' %}bg-teal-600 text-white font-medium{% else %}text-slate-300 hover:bg-slate-800{% endif %}">
+            Gestione Personale
+          </a>
+          {% endif %}
+
+          <a href="/carrello-forniture" class="block px-3 py-2 rounded-lg {% if active_nav == 'forniture' %}bg-teal-600 text-white font-medium{% else %}text-slate-300 hover:bg-slate-800{% endif %}">
+            Carrello Forniture
+          </a>
+
+          {% if user.role == 'Programmatore' %}
+          <a href="/area-programmatore" class="block px-3 py-2 rounded-lg {% if active_nav == 'programmatore' %}bg-teal-600 text-white font-medium{% else %}text-slate-300 hover:bg-slate-800{% endif %}">
+            Area Programmatore
+          </a>
+          {% endif %}
+        </nav>
+      </div>
+
+      <div class="p-3 border-t border-slate-800 space-y-2">
+        <button onclick="openAccountModal()" class="w-full text-left px-3 py-2 text-xs rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200">
+          Sicurezza Account
+        </button>
+        <button onclick="logoutUser()" class="w-full text-left px-3 py-2 text-xs rounded-lg bg-rose-950/70 hover:bg-rose-900 text-rose-200">
+          Esci dal sistema
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main content -->
+    <main class="flex-1 p-6 overflow-x-auto">
+      <div id="toast-banner" class="hidden fixed bottom-5 right-5 z-50 px-4 py-3 rounded-lg shadow-lg text-sm font-medium text-white bg-slate-900"></div>
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+  <!-- Modal Sicurezza Account -->
+  <div id="account-modal" class="hidden fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-xl">
+      <h3 class="text-lg font-semibold text-slate-900 mb-1">Sicurezza Account</h3>
+      <p class="text-xs text-slate-500 mb-4">
+        {% if user.role == 'Osteopata' %}
+          Puoi modificare la tua password. Email ({{ user.email }}) e CF/ID ({{ user.codice_fiscale_id }}) sono assegnati dall'Admin.
+        {% else %}
+          Aggiorna email e password di accesso.
+        {% endif %}
+      </p>
+      <form id="account-form" class="space-y-3">
+        {% if user.role != 'Osteopata' %}
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Nuova Email</label>
+          <input type="email" name="new_email" value="{{ user.email }}" required class="w-full border rounded-lg px-3 py-2 text-sm" />
+        </div>
+        {% endif %}
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Password Attuale</label>
+          <input type="password" name="current_password" required class="w-full border rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">Nuova Password</label>
+          <input type="password" name="new_password" required minlength="6" class="w-full border rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeAccountModal()" class="px-3 py-2 text-sm rounded-lg border border-slate-300">Annulla</button>
+          <button type="submit" class="px-4 py-2 text-sm rounded-lg bg-teal-600 text-white font-medium hover:bg-teal-700">Salva</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    function showToast(msg, isError = false) {
+      const el = document.getElementById("toast-banner");
+      el.textContent = msg;
+      el.className = `fixed bottom-5 right-5 z-50 px-4 py-3 rounded-lg shadow-lg text-sm font-medium text-white ${isError ? "bg-rose-600" : "bg-teal-700"}`;
+      el.classList.remove("hidden");
+      setTimeout(() => el.classList.add("hidden"), 3500);
+    }
+    async function logoutUser() {
+      const res = await fetch("/api/auth/logout", { method: "POST" });
+      const data = await res.json();
+      window.location.href = data.redirect || "/login";
+    }
+    function openAccountModal() {
+      document.getElementById("account-modal").classList.remove("hidden");
+    }
+    function closeAccountModal() {
+      document.getElementById("account-modal").classList.add("hidden");
+    }
+    document.getElementById("account-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const body = Object.fromEntries(fd.entries());
+      const res = await fetch("/api/account/update-credentials", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.detail || "Errore aggiornamento", true);
+      showToast(data.message || "Aggiornato");
+      closeAccountModal();
+    });
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
